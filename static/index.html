@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Parallelism Visualizer - Sequential</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="brand"><span class="logo"></span>Task Parallelism Visualizer <em>Dask &amp; Ray</em></div>
+  <nav>
+    <a class="tab active" aria-current="page">Sequential</a>
+    <a class="tab" href="/dask">Dask</a>
+    <a class="tab soon" aria-disabled="true" title="Upcoming phase">Ray <i>Soon</i></a>
+    <a class="tab soon" aria-disabled="true" title="Upcoming phase">Comparison <i>Soon</i></a>
+  </nav>
+</header>
+
+<div class="stepbar" id="stepbar">
+  <a href="#step1" data-step="step1"><b>1</b> Input</a>
+  <a href="#step2" data-step="step2"><b>2</b> Configure</a>
+  <a href="#step3" data-step="step3"><b>3</b> Execute</a>
+  <a href="#step4" data-step="step4"><b>4</b> Timeline</a>
+  <a href="#step5" data-step="step5"><b>5</b> Results</a>
+</div>
+
+<div class="page">
+
+  <div class="intro">
+    <h1>Sequential Execution</h1>
+    <div class="concept">One worker, one task at a time &mdash; the next starts only when the current one finishes.</div>
+  </div>
+
+  <!-- 1 -->
+  <section class="step" id="step1">
+    <div class="shead"><span class="num" data-n="1">1</span><div><h2>Input images</h2><p>Choose the batch to process.</p></div>
+      <div class="seg right">
+        <button id="btnKodak" class="on">Kodak dataset (10)</button>
+        <button id="btnUpload">Upload custom (&ge;10)</button>
+      </div>
+      <input id="fileInput" type="file" accept="image/png,image/jpeg,image/bmp,image/webp" multiple hidden>
+    </div>
+    <div id="msg" class="msg" hidden></div>
+    <div class="gallery" id="gallery"></div>
+    <div class="dsinfo" id="dsInfo"></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="step2">
+    <div class="shead"><span class="num" data-n="2">2</span><div><h2>Configuration</h2><p>One filter, one execution stream.</p></div></div>
+    <div class="cfg">
+      <label>Filter
+        <select id="filter" aria-label="Filter"><option>Gaussian Blur &middot; 9&times;9 kernel, &sigma; = 2.0</option></select>
+      </label>
+      <label>Execution mode<div class="chip">Sequential Python (single loop)</div></label>
+      <label>Workers<div class="chip">1</div></label>
+      <button id="btnRun" class="run">&#9654; Run Sequential</button>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step locked" id="step3">
+    <div class="shead"><span class="num" data-n="3">3</span><div><h2>Execution visualization</h2>
+      <p>Each image leaves the input queue, passes the single processor, and joins the output queue.</p></div>
+      <div class="legend right"><i class="l-pend"></i>Pending <i class="l-proc"></i>Processing <i class="l-done"></i>Completed</div>
+    </div>
+
+    <div class="stage" id="stage">
+      <section class="q">
+        <h3>Input queue <span id="inCount"></span></h3>
+        <div class="grid" id="inGrid"></div>
+      </section>
+      <div class="link"><span></span></div>
+      <section class="proc" id="procPanel" data-state="idle">
+        <h3>Sequential processor <span class="pill" id="procState">Idle</span></h3>
+        <div class="chips"><span class="tag filter">Gaussian blur 9&times;9</span><span class="tag">1 worker</span></div>
+        <div class="procbox" id="procBox"><div class="idle" id="procIdle">Press Run to start</div></div>
+        <div class="proclabel" id="procLabel">&nbsp;</div>
+        <div class="bar"><div id="progFill"></div></div>
+        <div class="progtext" id="progText">0 / 0 tasks completed</div>
+      </section>
+      <div class="link"><span></span></div>
+      <section class="q">
+        <h3>Output queue <span id="outCount"></span></h3>
+        <div class="grid" id="outGrid"></div>
+      </section>
+      <div class="flyer" id="flyer" hidden>
+        <img class="o" alt=""><img class="p" alt=""><div class="scan"></div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <div class="tbtns">
+        <button id="btnReset" title="Reset (R)" disabled>&#9198;</button>
+        <button id="btnPlay" class="primary" title="Play / Pause (Space)" disabled>&#9654;</button>
+        <button id="btnStep" title="Step: finish next task (&rarr;)" disabled>&#9197;</button>
+      </div>
+      <div class="speedwrap">Speed
+        <div class="seg speed" id="speed">
+          <button data-s="0.5">0.5&times;</button><button data-s="1" class="on">1&times;</button>
+          <button data-s="2">2&times;</button><button data-s="4">4&times;</button>
+        </div>
+      </div>
+      <span class="tag">Replay &middot; not measured</span>
+      <span class="hint">Space play/pause &middot; &rarr; step &middot; R reset</span>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step locked" id="step4">
+    <div class="shead"><span class="num" data-n="4">4</span><div><h2>Execution timeline</h2>
+      <p>Measured start and end of every task &mdash; blocks never overlap.</p></div>
+      <div class="right tlmeta"><span id="tlInfo" class="muted"></span>
+        <span class="legend"><i class="l-pend"></i>Pending <i class="l-proc"></i>Processing <i class="l-done"></i>Completed</span></div>
+    </div>
+    <div class="lane"><span class="lname">Worker 1</span><div class="track" id="track"><div class="empty">Run to record the timeline</div></div></div>
+    <div class="axis" id="axis"></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step locked" id="step5">
+    <div class="shead"><span class="num" data-n="5">5</span><div><h2>Results</h2><p>Measured by the backend with <code>time.perf_counter()</code>.</p></div></div>
+    <div class="metrics">
+      <div><span>Computation time</span><b id="mTotal">&ndash;</b></div>
+      <div><span>Tasks completed</span><b id="mTasks">&ndash;</b></div>
+      <div><span>Throughput</span><b id="mThru">&ndash;</b></div>
+      <div><span>Speedup (reference)</span><b id="mSpeed">&ndash;</b></div>
+    </div>
+    <div class="explain" id="explain">Run the batch to see a summary.</div>
+    <h3 class="pvtitle">Image comparison <span id="pvName" class="tag"></span></h3>
+    <div class="pvrow">
+      <figure><div class="pv empty"><img id="pvOrig" alt="Original"><span class="lab orig">Original</span></div></figure>
+      <figure><div class="pv empty"><img id="pvProc" alt="Processed"><span class="lab blur">Gaussian blur</span></div></figure>
+    </div>
+    <div class="pvinfo" id="pvInfo">Click an output image or a timeline block to inspect it.</div>
+  </section>
+
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
