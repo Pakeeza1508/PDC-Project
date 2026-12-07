@@ -2,3 +2,15 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+cdpout/
+.env
+.env.*
+*.log
+prof*/
+*_profile/
+screenshots/
+*.screenshot.png
+tmp/
+scratch*/
+*.tmp
+.DS_Store

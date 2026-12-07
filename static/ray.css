@@ -1,0 +1,19 @@
+/* Ray screen additions (on top of style.css + dask.css) */
+.workers{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.metrics{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+#step2 .why,#step1 .why{margin-bottom:0}
+.actors{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:1rem}
+.acard{border:2px solid var(--pend);border-radius:10px;padding:.55rem .85rem;background:#fff;line-height:1.35;min-width:0}
+.acard.ghost{border-style:dashed;opacity:.75}
+.acard.busy{border-color:var(--proc);background:#FFF7E6}
+.acard.done{border-color:var(--done);background:#F0FDF4}
+.acard h4{margin:0 0 .25rem;font:700 .84rem var(--mono);display:flex;justify-content:space-between;gap:.5rem;align-items:center}
+.acard .id{font:.68rem var(--mono);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acard .cfg2{font:.72rem var(--mono);color:var(--muted)}
+.acard .cfg2 b{color:#fff;background:var(--filter);border-radius:3px;padding:0 .35rem;font-weight:700}
+.acard .st{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.35rem}
+.acard .st div{background:var(--soft);border-radius:6px;padding:.25rem .5rem;font:.7rem var(--mono);color:var(--muted)}
+.acard .st b{display:block;font-size:1rem;color:var(--text)}
+.acard .st em{font-style:normal;color:var(--pend)}
+.actors.final{margin:1rem 0 0}
+@media (max-width:1000px){.actors{grid-template-columns:1fr}}

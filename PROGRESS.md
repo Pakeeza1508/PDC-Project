@@ -41,8 +41,16 @@
 13. Dask step 2 redesigned (Delayed vs Futures). Delayed: Build graph shows a 10-row DAG (image -> `dask_task` node with real graph key -> output) read from the actual Dask graph (0 dependency edges; image/kernel arrows labelled simplified), gate strip Build -> compute() -> executed n/10, separate Compute button. Futures: client.submit() rows with recorded return times, real Future keys and states, "eligible on submit", client.gather() collection step.
    Backend: `graph_info` now returns keys + dependencies from Dask; `test_dask.py` asserts 0 edges and run keys == graph keys (passes). Browser (1440x900, 1280x720, 1920x1080, both modes): no overflow/errors, replay sync checks pass, 10/10 identical.
 
+14. Phase 3 DONE - Ray screen (`/ray`; `ray_runner.py`, `static/ray.html|ray.js|ray.css`, `/api/ray/*`, `test_ray.py`). Ray 2.61.0, `ray.init(num_cpus=2)` fresh per run, imported lazily so Dask/Sequential timings are unaffected.
+   Remote Tasks: `@ray.remote ray_task`, `.remote()` returns real ObjectRefs (hex shown), `ray.wait` then `ray.get`. Actors: `@ray.remote class ImageProcessor` x2 (1 CPU each) keeping the Gaussian config, a counter and cumulative filter time; calls routed i mod 2 by the program (disclosed); state before/after read via `stats()` and also shown live per recorded call.
+   Timing: init | actors (creation + initial state) | submit | execute | gather | state read | shutdown; computation = first `.remote()` -> `ray.get()` done. Speedups use the same two boundaries as Dask.
+   Verified (test_ray.py + browser): 10/10 identical to Sequential in both modes; 2 worker/actor processes, distinct pids, no overlap within one worker/actor, ~2 s overlap between the two; distinct ObjectRefs; actor counters 0 -> 5 per actor and cumulative time equals the sum of recorded call durations; works from a Flask worker thread.
+   Browser 1440x900, 1280x720, 1920x1080, both modes: no overflow/console errors, replay sync checks pass, 5 steps complete. Regression: Sequential, Dask Delayed + Futures, test_dask.py all pass.
+   Observed (single runs, machine was ~2x slower than earlier today: Sequential 3.4-4.4 s): Ray init 4.4-6.7 s; Actors computation 2.1-2.5 s (speedup ~1.5-2.1x); Remote Tasks computation 4.1-5.2 s (0.8-0.9x) because the first task started 1.9-2.4 s after submission (worker start-up falls inside the Remote window; Actors pay it in the creation phase). End-to-end 0.3-0.4x.
+   Not tested: widths < 1000 px, more than 2 CPUs, dataset change from a second tab. Git: .gitignore extended; no ignored/sensitive files tracked or in history; nothing committed since the first commit.
+
 ## Current Status
-- Phases 1-2 (Sequential, Dask) complete. Waiting for approval before the Ray screen.
+- Phases 1-3 (Sequential, Dask, Ray) complete and uncommitted work awaits approval. Next: Comparison screen.
 
 ## Pending Tasks
 1. Approve revised implementation plan.
@@ -54,4 +62,4 @@
 7. Final correctness verification and cleanup.
 
 ## Next Step
-Approve Phase 3 (Ray screen). Review http://localhost:8000 (Sequential) and http://localhost:8000/dask.
+Review /, /dask and /ray at http://localhost:8000, approve the commit, then Phase 4 (Comparison screen).

@@ -23,7 +23,7 @@ MAX_FILE_BYTES, MAX_PIXELS = 15 * 1024 * 1024, 8_000_000
 ALLOWED = {"PNG", "JPEG", "BMP", "WEBP"}
 
 STATE = {"dataset": [], "label": None, "run": None, "id": 0,      # dataset: list of (name, uint8 array)
-         "graph": None, "dask": None}                              # Dask: lazy graph + last run
+         "graph": None, "dask": None, "ray": None}                              # Dask: lazy graph + last run
 run_lock = threading.Lock()                             # one benchmark at a time -> clean timings
 
 
@@ -52,7 +52,7 @@ def dataset_json():
 def set_dataset(images, label):
     STATE["dataset"], STATE["label"], STATE["run"] = images, label, None
     STATE["id"] += 1
-    STATE["graph"] = STATE["dask"] = None      # old graphs / Dask comparisons are no longer valid
+    STATE["graph"] = STATE["dask"] = STATE["ray"] = None      # old graphs / Dask comparisons are no longer valid
 
 
 @app.get("/")
@@ -63,6 +63,11 @@ def index():
 @app.get("/dask")
 def dask_page():
     return send_from_directory("static", "dask.html")
+
+
+@app.get("/ray")
+def ray_page():
+    return send_from_directory("static", "ray.html")
 
 
 @app.get("/api/kodak")
@@ -223,6 +228,48 @@ def dask_processed(i):
 @app.get("/api/dask/processed_thumb/<int:i>")
 def dask_processed_thumb(i):
     out = ((STATE["dask"] or {}).get("outputs") or {}).get(i)
+    if out is None:
+        return jsonify(error="no processed image"), 404
+    return send_file(io.BytesIO(jpeg_bytes(out, 200)), mimetype="image/jpeg")
+
+
+# ---------------------------------------------------------------- Ray (Remote Tasks / Actors)
+@app.post("/api/ray/run")
+def ray_run():
+    mode = (request.get_json(silent=True) or {}).get("mode")
+    if mode not in ("remote", "actors"):
+        return jsonify(error="mode must be 'remote' or 'actors'."), 400
+    if not STATE["dataset"]:
+        return jsonify(error="No dataset loaded."), 400
+    if not run_lock.acquire(blocking=False):
+        return jsonify(error="A run is already in progress."), 409
+    try:
+        import ray_runner                          # imported lazily: Ray is only loaded when this screen is used
+        dataset_id = STATE["id"]
+        res, outs = ray_runner.run_experiment(STATE["dataset"], mode)
+    except Exception as e:
+        return jsonify(error=f"Ray run failed: {type(e).__name__}: {e}"), 500
+    finally:
+        run_lock.release()
+    if STATE["id"] != dataset_id:
+        return jsonify(error="The dataset changed during the run; results discarded."), 409
+    STATE["ray"] = {"mode": mode, "outputs": dict(enumerate(outs))}
+    res.update(dataset_id=dataset_id, dataset=STATE["label"],
+               filter={"name": "Gaussian Blur", "kernel": KERNEL_SIZE, "sigma": SIGMA})
+    return jsonify(res)
+
+
+@app.get("/api/ray/processed/<int:i>")
+def ray_processed(i):
+    out = ((STATE["ray"] or {}).get("outputs") or {}).get(i)
+    if out is None:
+        return jsonify(error="no processed image"), 404
+    return png_response(out)
+
+
+@app.get("/api/ray/processed_thumb/<int:i>")
+def ray_processed_thumb(i):
+    out = ((STATE["ray"] or {}).get("outputs") or {}).get(i)
     if out is None:
         return jsonify(error="no processed image"), 404
     return send_file(io.BytesIO(jpeg_bytes(out, 200)), mimetype="image/jpeg")

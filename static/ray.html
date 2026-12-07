@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Parallelism Visualizer - Ray</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/dask.css">
+<link rel="stylesheet" href="/static/ray.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="brand"><span class="logo"></span>Task Parallelism Visualizer <em>Dask &amp; Ray</em></div>
+  <nav>
+    <a class="tab" href="/">Sequential</a>
+    <a class="tab" href="/dask">Dask</a>
+    <a class="tab active" aria-current="page">Ray</a>
+    <a class="tab soon" aria-disabled="true" title="Upcoming phase">Comparison <i>Soon</i></a>
+  </nav>
+</header>
+
+<div class="stepbar" id="stepbar">
+  <a href="#step1" data-step="step1"><b>1</b> Input</a>
+  <a href="#step2" data-step="step2"><b>2</b> Prepare</a>
+  <a href="#step3" data-step="step3"><b>3</b> Execute</a>
+  <a href="#step4" data-step="step4"><b>4</b> Timeline</a>
+  <a href="#step5" data-step="step5"><b>5</b> Results</a>
+</div>
+
+<div class="page">
+
+  <div class="intro">
+    <h1>Ray Execution</h1>
+    <div class="concept">Ray runs your Python functions and classes as remote work on a pool of 2 CPUs.</div>
+  </div>
+
+  <!-- 1 -->
+  <section class="step" id="step1">
+    <div class="shead"><span class="num" data-n="1">1</span><div><h2>Input and configuration</h2><p>Same images, filter and kernel as Sequential &mdash; nothing to upload again.</p></div>
+      <a class="linkbtn right" href="/">Change dataset on Sequential</a>
+    </div>
+    <div id="msg" class="msg" hidden></div>
+    <div class="gallery" id="gallery"></div>
+    <div class="dsinfo" id="dsInfo"></div>
+    <div class="cfg cfg3">
+      <label>Filter<div class="chip">Gaussian Blur &middot; 9&times;9 kernel, &sigma; = 2.0</div></label>
+      <label>Ray runtime<div class="chip">Local &middot; 2 CPUs (ray.init(num_cpus=2))</div></label>
+      <label>Execution mode
+        <div class="seg" id="modeSeg"><button data-m="remote" class="on">Remote Tasks</button><button data-m="actors">Actors</button></div>
+      </label>
+    </div>
+    <div class="why" id="why" style="margin:1rem 0 0"></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="step" id="step2">
+    <div class="shead"><span class="num" data-n="2">2</span><div><h2>Task preparation and submission</h2><p id="prepLead"></p></div>
+      <div class="right prepbtns"><button id="btnRun" class="run">&#9654; Submit tasks</button></div>
+    </div>
+    <div class="actors" id="actors" hidden></div>
+    <div class="gate" id="gate"></div>
+    <div class="dgrid" id="dgrid"></div>
+    <div class="prepinfo" id="prepInfo"></div>
+  </section>
+
+  <!-- 3 -->
+  <section class="step locked" id="step3">
+    <div class="shead"><span class="num" data-n="3">3</span><div><h2>Execution on the cluster</h2>
+      <p>Tasks leave the pending queue, run on the worker that actually took them, and arrive in completion order.</p></div>
+      <div class="legend right"><i class="l-pend"></i>Pending <i class="l-proc"></i>Processing <i class="l-done"></i>Completed</div>
+    </div>
+
+    <div class="stage" id="stage">
+      <section class="q">
+        <h3>Pending tasks <span id="inCount"></span></h3>
+        <div class="grid" id="inGrid"></div>
+      </section>
+      <div class="link"><span></span></div>
+      <section class="cluster" id="cluster" data-state="idle">
+        <div class="chead">
+          <div class="node"><b>Driver</b><small id="clientTxt">.remote() / ray.get()</small></div>
+          <div class="arrow"></div>
+          <div class="node"><b>Ray runtime</b><small>scheduler + object store</small></div>
+          <span class="tag filter">Gaussian blur 9&times;9</span>
+          <span class="pill" id="clState">Idle</span>
+        </div>
+        <div class="workers" id="workers"></div>
+        <div class="bar"><div id="progFill"></div></div>
+        <div class="progtext" id="progText">0 / 0 tasks completed</div>
+      </section>
+      <div class="link"><span></span></div>
+      <section class="q">
+        <h3>Completed <span id="outCount"></span></h3>
+        <div class="grid" id="outGrid"></div>
+      </section>
+    </div>
+
+    <div class="transport">
+      <div class="tbtns">
+        <button id="btnReset" title="Reset (R)" disabled>&#9198;</button>
+        <button id="btnPlay" class="primary" title="Play / Pause (Space)" disabled>&#9654;</button>
+        <button id="btnStep" title="Step: finish next task (&rarr;)" disabled>&#9197;</button>
+      </div>
+      <div class="speedwrap">Speed
+        <div class="seg speed" id="speed">
+          <button data-s="0.5">0.5&times;</button><button data-s="1" class="on">1&times;</button>
+          <button data-s="2">2&times;</button><button data-s="4">4&times;</button>
+        </div>
+      </div>
+      <span class="tag">Replay &middot; not measured</span>
+      <span class="tag" title="Boxes and arrows are a drawing. Worker choice and start/end times come from the run.">Layout conceptual &middot; assignments &amp; times recorded</span>
+      <span class="hint">Space play/pause &middot; &rarr; step &middot; R reset</span>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="step locked" id="step4">
+    <div class="shead"><span class="num" data-n="4">4</span><div><h2>Execution timeline</h2>
+      <p>Recorded start and end of every task on the worker that ran it.</p></div>
+      <div class="right tlmeta"><span id="tlInfo" class="muted"></span>
+        <span class="legend"><i class="l-pend"></i>Pending <i class="l-proc"></i>Processing <i class="l-done"></i>Completed</span></div>
+    </div>
+    <div id="lanes"></div>
+    <div class="axis" id="axis"></div>
+  </section>
+
+  <!-- 5 -->
+  <section class="step locked" id="step5">
+    <div class="shead"><span class="num" data-n="5">5</span><div><h2>Results</h2><p>Measured with <code>time.perf_counter()</code>; Sequential was run on the same data just before Dask.</p></div></div>
+    <div class="metrics">
+      <div><span>Initialization</span><b id="mInit">&ndash;</b></div>
+      <div id="tActors" hidden><span>Actor creation</span><b id="mActors">&ndash;</b></div>
+      <div><span>Computation</span><b id="mComp">&ndash;</b></div>
+      <div><span>Shutdown</span><b id="mShut">&ndash;</b></div>
+      <div><span>Total execution</span><b id="mTotal">&ndash;</b></div>
+      <div><span>Throughput</span><b id="mThru">&ndash;</b></div>
+      <div><span>Sequential (reference)</span><b id="mSeq">&ndash;</b></div>
+      <div><span>Speedup &middot; computation</span><b id="mSpC">&ndash;</b></div>
+      <div><span>Speedup &middot; end-to-end</span><b id="mSpE">&ndash;</b></div>
+      <div><span>Identical to Sequential</span><b id="mOK">&ndash;</b></div>
+    </div>
+    <div class="actors final" id="actorFinal" hidden></div>
+    <div class="phwrap" id="phwrap" hidden>
+      <div class="cbr" id="cbr"><span>computation: submit + execute + gather</span></div>
+      <div class="phasebar" id="phasebar"></div>
+      <div class="phlegend" id="phlegend"></div>
+    </div>
+    <div class="explain" id="explain">Run the batch to see a summary.</div>
+    <h3 class="pvtitle">Image comparison <span id="pvName" class="tag"></span></h3>
+    <div class="pvrow">
+      <figure><div class="pv empty"><img id="pvOrig" alt="Original"><span class="lab orig">Original</span></div></figure>
+      <figure><div class="pv empty"><img id="pvProc" alt="Processed"><span class="lab blur">Gaussian blur &middot; Ray</span></div></figure>
+    </div>
+    <div class="pvinfo" id="pvInfo">Click a completed image or a timeline block to inspect it.</div>
+  </section>
+
+</div>
+<script src="/static/ray.js"></script>
+</body>
+</html>

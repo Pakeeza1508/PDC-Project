@@ -45,3 +45,7 @@ Demonstrate parallelism patterns, measure performance, and verify correctness.
 ## Dask screen (Phase 2)
 - `/dask` page (dask.html/js/css) + `dask_runner.py` (LocalCluster 2 workers x 1 thread; Delayed via `client.compute`, Futures via `client.submit`). Shares dataset/filter with Sequential; results are invalidated when the dataset changes (`STATE["id"]`).
 - Speedup always states its boundary: computation = submit->gathered vs the Sequential loop; end-to-end adds init/build/shutdown. Replay (STRETCH 10, FLIGHT 0.5) is separate from measured time. `.venv/bin/python test_dask.py` runs the backend checks.
+
+## Ray screen (Phase 3)
+- `/ray` page + `ray_runner.py` (num_cpus=2). Modes: Remote Tasks (`@ray.remote` function, ObjectRefs, `ray.get`) and Actors (`ImageProcessor` x2 with persistent counter/cumulative time). Same timing boundaries as Dask (computation = first `.remote()` to `ray.get()` done); actor creation and state read reported separately and counted in end-to-end.
+- Ray is imported lazily in the route so it never affects Sequential/Dask timings. Actor routing (i mod 2) is the program's rule, not Ray's scheduling. Run `.venv/bin/python test_ray.py` for backend checks.
